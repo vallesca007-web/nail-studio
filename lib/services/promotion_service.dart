@@ -31,8 +31,8 @@ class PromotionService {
       final response = await _client.get(uri).timeout(_timeout);
       final decoded = jsonDecode(response.body);
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        final message = decoded is Map<String, dynamic> &&
-                decoded['error'] is String
+        final message =
+            decoded is Map<String, dynamic> && decoded['error'] is String
             ? decoded['error'] as String
             : 'No se pudieron cargar las promociones.';
         throw PromotionServiceException(message);

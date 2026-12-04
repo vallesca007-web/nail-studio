@@ -26,16 +26,15 @@ class ServiceCatalogService {
 
   Future<List<StudioService>> loadServices({required String category}) async {
     final base = AppConfig.apiBaseUrl.replaceFirst(RegExp(r'/$'), '');
-    final uri = Uri.parse('$base/servicios').replace(
-      queryParameters: {'categoria': category},
-    );
+    final uri = Uri.parse('$base/servicios')
+        .replace(queryParameters: {'categoria': category});
 
     try {
       final response = await _client.get(uri).timeout(_timeout);
       final decoded = jsonDecode(response.body);
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        final message = decoded is Map<String, dynamic> &&
-                decoded['error'] is String
+        final message =
+            decoded is Map<String, dynamic> && decoded['error'] is String
             ? decoded['error'] as String
             : 'No se pudieron cargar los servicios.';
         throw ServiceCatalogException(message);

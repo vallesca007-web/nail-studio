@@ -12,98 +12,46 @@ Aplicacion Flutter, API Node.js, MySQL local y Google Calendar.
 
 ## Base de datos
 
-Los scripts usan el `DB_NAME` del `.env` (por defecto `anne_nail_studio`): crean
-esa base si no existe, la seleccionan y aplican el SQL. El nombre de la base no
-esta fijo en los archivos `.sql`. Si tu base ya existe con otro nombre, cambia
-solo `DB_NAME` en el `.env`.
+El proyecto usa la base `AnneBD`. El archivo consolidado
+`backend/database/AnneBD.sql` contiene el esquema y los datos iniciales de
+servicios y promociones. La semilla se puede volver a aplicar sin duplicar
+servicios; el catálogo se ofrece en ambas categorías, excepto el servicio
+base «Manicura», que solo aparece en Manicura.
 
-El `.env` se lee desde la raiz del repo (tambien se acepta `backend/.env`); al
-arrancar, la API imprime de cual lo leyo. Para comprobar la conexion sin
-levantar el servidor:
-
-```powershell
-npm run db:check
-```
-
-`db:check` muestra usuario, host, puerto y base, y si falla imprime el codigo
-de error de MySQL con la causa (servidor apagado, credenciales, base o tablas
-faltantes).
-
-<<<<<<< HEAD
-Para crear el usuario de la app y aplicar el esquema y datos iniciales:
-=======
-Para crear el usuario de la app y aplicar el esquema:
->>>>>>> origin/main
+Para crear la base y el usuario de la app:
 
 ```powershell
 npm run db:setup
-npm run db:schema
-npm run db:seed
 ```
 
-`db:setup` crea `anne_nail_app` con el `DB_PASSWORD` del `.env` y le da solo
-SELECT, INSERT, UPDATE y DELETE sobre la base. Los tres comandos piden la
-contraseña de root de MySQL en la terminal y no la guardan. Si no quieres
-escribirla cada vez, define `DB_ROOT_PASSWORD` en el `.env`.
+Los comandos SQL piden la contraseña root de MySQL en la terminal y no la
+guardan. Para evitar escribirla cada vez, define `DB_ROOT_PASSWORD` en `.env`.
+`db:schema` aplica el esquema y ajustes compatibles sin borrar filas.
 
-<<<<<<< HEAD
-`db:schema` aplica `backend/database/schema.sql`. En una base existente agrega
-de forma segura solo las columnas `categoria`, `grupo`, `descripcion` y `orden`
-a `servicios` si faltan; no elimina tablas ni filas. El comando requiere la
-contraseña root local.
+`db:upgrade` es una migración histórica para bases creadas con un esquema
+anterior; ejecútala solo si esa base todavía requiere esos índices. También
+copia a Pedicura los servicios de Manicura que aún no estén en esa categoría.
 
-`db:seed` agrega servicios de ejemplo sin duplicarlos y asigna categoría,
-grupo, descripción y orden a los servicios existentes. Los valores nuevos son
-referenciales y se pueden editar desde el panel.
-=======
-`db:schema` aplica también `backend/database/ensure.sql`, que solo ajusta el
-estado de las citas, así que puedes repetirlo sobre una base con datos cuando
-el proyecto agregue un estado nuevo.
+`db:reset` borra la base `AnneBD` completa y la vuelve a crear. Es destructivo;
+no lo uses para actualizar una base con datos que deban conservarse.
 
-Para actualizar una base que ya tiene datos, sin borrarlos:
+La consolidación de los archivos SQL no copia datos de bases MySQL existentes
+ni elimina esas bases. Respalda y migra los datos reales por separado antes de
+cambiar `DB_NAME` si necesitas conservar clientes o citas de otra base.
 
-```powershell
-npm run db:upgrade
-```
+Archivos SQL que permanecen:
 
-`db:upgrade` agrega los indices y restricciones de `upgrade.sql` a las tablas
-existentes. Se ejecuta una sola vez por base.
->>>>>>> origin/main
-
-Si la base tiene tablas viejas (por ejemplo `citas` con `fecha_hora` en lugar de
-`fecha` y `hora`) y no hay datos que conservar, se puede recrear vacia:
-
-```powershell
-npm run db:reset
-```
-
-<<<<<<< HEAD
-`db:reset` es destructivo: borra y recrea la base completa. No lo uses para
-actualizar un proyecto que ya tenga datos.
-=======
-`db:reset` borra la base, la crea de nuevo y aplica `schema.sql` y `seed.sql`.
-Pide escribir el nombre de la base para confirmar.
->>>>>>> origin/main
-
-Archivos fuente:
-
+- `backend/database/AnneBD.sql`
+- `backend/database/ensure.sql`
 - `backend/database/setup-local.sql`
-- `backend/database/schema.sql`
-<<<<<<< HEAD
-=======
 - `backend/database/upgrade.sql`
->>>>>>> origin/main
-- `backend/database/seed.sql`
-- `backend/database/backups/`
-
-`backend/database/backups/` esta ignorada por Git.
 
 ## Variables de entorno
 
 ```dotenv
 DB_HOST=127.0.0.1
 DB_PORT=3306
-DB_NAME=anne_nail_studio
+DB_NAME=AnneBD
 DB_USER=anne_nail_app
 DB_PASSWORD=generada-por-env-init
 JWT_SECRET=generado-por-env-init
@@ -114,19 +62,11 @@ GOOGLE_APPLICATION_CREDENTIALS=./backend/.credentials/service-account.json
 GOOGLE_OAUTH_CLIENT_ID=tu-client-id-web.apps.googleusercontent.com
 
 TIMEZONE=America/Mexico_City
-<<<<<<< HEAD
 BUSINESS_OPEN_HOUR=9
 BUSINESS_CLOSE_HOUR=18
 BUSINESS_CLOSE_MINUTE=0
 BUSINESS_DAYS=1,2,3,4,5,6
 SLOT_INTERVAL_MINUTES=120
-=======
-BUSINESS_OPEN_HOUR=10
-BUSINESS_CLOSE_HOUR=19
-BUSINESS_CLOSE_MINUTE=30
-BUSINESS_DAYS=1,2,3,4,5,6
-SLOT_INTERVAL_MINUTES=30
->>>>>>> origin/main
 
 ADMIN_USER=anneadmin
 ADMIN_PASSWORD_HASH=
@@ -134,7 +74,9 @@ ADMIN_PASSWORD_HASH=
 
 Crea el `.env` en la raiz del repo con `env:init`: copia `.env.example`, genera
 `JWT_SECRET` (64 caracteres hexadecimales) y `DB_PASSWORD` (aleatoria), y si ya
-existe un `.env` conserva sus valores y solo agrega los que falten.
+existe un `.env` conserva sus valores y solo agrega los que falten. En ese caso,
+cambia `DB_NAME` a `AnneBD` antes de ejecutar los comandos SQL; no se copian
+automáticamente datos de una base anterior.
 
 ```powershell
 npm run env:init
@@ -184,16 +126,15 @@ Flutter Web usa `http://localhost:3000/api`.
 
 | Metodo | URL | Entrada | Respuesta | Codigos |
 |---|---|---|---|---|
-| POST | `/api/auth/register` | `{correo, contrasena}` | Usuario creado | 201,400,409,500 |
-| POST | `/api/auth/login` | `{correo, contrasena}` | `{token, correo, id}` | 200,400,401,500 |
+| POST | `/api/auth/register` | `{nombre_completo, correo, contrasena}` | Usuario creado | 201,400,409,500 |
+| POST | `/api/auth/login` | `{correo, contrasena}` | `{token, nombre_completo, correo, id}` | 200,400,401,500 |
 | GET | `/api/health` | Ninguna | Estado de API y MySQL | 200,503 |
-<<<<<<< HEAD
-| GET | `/api/servicios?categoria=manicura` o `pedicura` | Categoría | Servicios activos ordenados por grupo y orden | 200,400,500 |
-=======
->>>>>>> origin/main
+| GET | `/api/servicios?categoria=manicura` o `pedicura` | Categoría | Servicios activos ordenados para el catálogo | 200,400,500 |
 | GET | `/api/availability` | `date`, `serviceId` | Horarios por mañana y tarde | 200,400,404,502 |
 | POST | `/api/appointments` | `servicio_id`, `fecha`, `hora`, `telefono?` con Bearer JWT | Cita pendiente | 201,400,401,404,409,502,500 |
 | GET | `/api/appointments/mine` | Bearer JWT | Citas propias | 200,401,500 |
+| PUT | `/api/appointments/:id` | `servicio_id`, `fecha`, `hora` con Bearer JWT | Actualiza una cita propia pendiente o agendada | 200,400,401,404,409,502,500 |
+| GET | `/api/availability/week` | `date`, `serviceId`; opcional `appointmentId` con Bearer JWT | Horarios semanales; al editar, excluye la cita propia de la disponibilidad | 200,400,401,404,502 |
 | POST | `/api/admin/login` | `{user, password}` | Cookie JWT | 200,400,401 |
 | GET/POST/PUT/DELETE | `/api/admin/*` | Datos administrativos | CRUD y confirmacion | 401,400,404,409,500 |
 | POST | `/api/admin/appointments/:id/reject` | Cookie admin | Rechaza una cita `pendiente` | 200,401,404,409 |
@@ -224,28 +165,14 @@ flutter analyze
 
 Pruebas manuales recomendadas:
 
-<<<<<<< HEAD
-1. Abrir la app y elegir Manicura o Pedicura en Inicio o en Servicios.
-2. Elegir un servicio y tocar **RESERVAR**.
-3. Crear una cuenta nueva o iniciar sesión.
-4. Seleccionar fecha y horario, y confirmar la reserva.
-5. Verificar que la cita aparece en Mis citas y con estado `pendiente`.
-6. Confirmar desde `/admin/` y comprobar servicio, correo y teléfono.
-7. Verificar estado `agendada` y `manicurista_id` en MySQL.
-8. Rechazar otra cita pendiente o cancelar la agendada desde `/admin/` y
-   verificar que el horario vuelve a aparecer en `/api/availability`.
-9. Verificar el evento en Google Calendar.
-=======
-1. Crear una cuenta nueva.
-2. Iniciar sesion y guardar el JWT.
-3. Reservar un servicio activo.
-4. Verificar que se crea con estado `pendiente`.
-5. Confirmar desde `/admin/`.
-6. Verificar estado `agendada` y `manicurista_id` en MySQL.
-7. Rechazar otra cita pendiente o cancelar la agendada desde `/admin/` y
-   verificar que el horario vuelve a aparecer en `/api/availability`.
-8. Verificar el evento en Google Calendar.
->>>>>>> origin/main
+1. Crear una cuenta ingresando nombre y apellido, y luego iniciar sesión.
+2. Elegir un servicio activo en la app y tocar **RESERVAR**.
+3. Seleccionar fecha y horario, y confirmar la reserva.
+4. Verificar que la cita aparece en Mis citas con estado `pendiente`.
+5. Editar una cita próxima desde Mis citas y guardar un nuevo servicio, fecha y horario.
+6. Confirmar desde `/admin/` y comprobar nombre, correo y teléfono.
+7. Desactivar un servicio desde el panel y comprobar que desaparece de la app,
+   pero permanece en el panel para reactivarlo.
 
 ## Problema: "No pudimos conectar con el servidor"
 
@@ -255,15 +182,11 @@ Comprueba en este orden:
 1. La API debe estar corriendo (`npm start` en `backend/`) y responder en
    <http://localhost:3000/api/health>.
 2. Emulador Android: usa `http://10.0.2.2:3000/api`, que es el valor por defecto.
-3. Teléfono físico: la computadora y el teléfono deben estar en la misma red y
-   la app debe apuntar a la IP local:
-
-   ```powershell
-   flutter run --dart-define=API_BASE_URL=http://192.168.1.50:3000/api
-   ```
-
-4. Flutter Web: la API ya permite peticiones desde `localhost` en cualquier
-   puerto (`backend/src/server.js`).
+3. Flutter Web/Chrome: usa `http://localhost:3000/api`; la API permite
+   peticiones desde `localhost` en cualquier puerto.
+4. Teléfono físico: la computadora y el teléfono deben estar en la misma red y
+   la dirección de la API debe configurarse en `lib/config/app_config.dart`
+   antes de compilar.
 5. Firewall de Windows: permite Node.js en la red privada.
 
 ## Seguridad

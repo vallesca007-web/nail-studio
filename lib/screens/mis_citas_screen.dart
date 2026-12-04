@@ -24,6 +24,7 @@ class _MisCitasScreenState extends State<MisCitasScreen> {
   String? _error;
   bool _loading = true;
   final Set<int> _cancelling = {};
+  final Set<int> _editing = {};
 
   @override
   void initState() {
@@ -97,6 +98,23 @@ class _MisCitasScreenState extends State<MisCitasScreen> {
       }
     } finally {
       _cancelling.remove(appointment.id);
+      if (mounted) setState(() {});
+    }
+  }
+
+  Future<void> _editAppointment(Appointment appointment) async {
+    if (!_editing.add(appointment.id)) return;
+    setState(() {});
+    try {
+      final updated = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute<bool>(
+          builder: (_) => CitasScreen(appointment: appointment),
+        ),
+      );
+      if (updated == true && mounted) await _loadAppointments();
+    } finally {
+      _editing.remove(appointment.id);
       if (mounted) setState(() {});
     }
   }
@@ -202,6 +220,8 @@ class _MisCitasScreenState extends State<MisCitasScreen> {
                           appointment: appointment,
                           isUpcoming: true,
                           cancelling: _cancelling.contains(appointment.id),
+                          editing: _editing.contains(appointment.id),
+                          onEdit: () => _editAppointment(appointment),
                           onCancel: () => _cancelAppointment(appointment),
                         ),
                       ),
@@ -231,7 +251,7 @@ class _MisCitasScreenState extends State<MisCitasScreen> {
                     ),
                     const SizedBox(height: 8),
                     const Text(
-                      'Puedes cancelar una cita próxima desde su tarjeta. Para cambiar el horario, contacta directamente con el estudio.',
+                      'Puedes editar el servicio, fecha y horario, o cancelar una cita próxima desde su tarjeta.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: AppTheme.muted,
@@ -284,12 +304,16 @@ class _AppointmentCard extends StatelessWidget {
     required this.appointment,
     required this.isUpcoming,
     this.cancelling = false,
+    this.editing = false,
+    this.onEdit,
     this.onCancel,
   });
 
   final Appointment appointment;
   final bool isUpcoming;
   final bool cancelling;
+  final bool editing;
+  final VoidCallback? onEdit;
   final VoidCallback? onCancel;
 
   @override
@@ -364,22 +388,49 @@ class _AppointmentCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (isUpcoming && onCancel != null) ...[
+                if (isUpcoming && (onEdit != null || onCancel != null)) ...[
                   const SizedBox(height: 8),
-                  TextButton.icon(
-                    onPressed: cancelling ? null : onCancel,
-                    icon: cancelling
-                        ? const SizedBox.square(
-                            dimension: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.cancel_outlined),
-                    label: Text(cancelling ? 'Cancelando…' : 'Cancelar cita'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppTheme.accent,
-                      alignment: Alignment.centerLeft,
-                      padding: EdgeInsets.zero,
-                    ),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 0,
+                    children: [
+                      if (onEdit != null)
+                        TextButton.icon(
+                          onPressed: editing || cancelling ? null : onEdit,
+                          icon: editing
+                              ? const SizedBox.square(
+                                  dimension: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.edit_calendar_outlined),
+                          label: Text(editing ? 'Abriendo…' : 'Editar cita'),
+                          style: TextButton.styleFrom(
+                            foregroundColor: AppTheme.button,
+                            alignment: Alignment.centerLeft,
+                            padding: EdgeInsets.zero,
+                          ),
+                        ),
+                      if (onCancel != null)
+                        TextButton.icon(
+                          onPressed: cancelling || editing ? null : onCancel,
+                          icon: cancelling
+                              ? const SizedBox.square(
+                                  dimension: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.cancel_outlined),
+                          label: Text(cancelling ? 'Cancelando…' : 'Cancelar'),
+                          style: TextButton.styleFrom(
+                            foregroundColor: AppTheme.accent,
+                            alignment: Alignment.centerLeft,
+                            padding: EdgeInsets.zero,
+                          ),
+                        ),
+                    ],
                   ),
                 ],
               ],

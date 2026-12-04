@@ -23,23 +23,6 @@ class Appointment {
   final String hora;
   final String estado;
   final String? eventUrl;
-<<<<<<< HEAD
-
-  // Null si la API devolvio una fecha o una hora imposibles de leer.
-  DateTime? get start => parseStudioDateTime(fecha, hora);
-  DateTime? get end => start?.add(const Duration(minutes: 60));
-  String get reservationCode => id.toString().padLeft(6, '0');
-
-  factory Appointment.fromJson(Map<String, dynamic> json) {
-    final estado = _text(json['estado']);
-    return Appointment(
-      id: json['id'] as int,
-      serviceName: _text(json['servicio'] ?? json['serviceName']),
-      fecha: _text(json['fecha']),
-      hora: _text(json['hora']),
-      estado: estado.isEmpty ? 'pendiente' : estado,
-      eventUrl: json['eventUrl'] is String ? json['eventUrl'] as String : null,
-=======
   final String serviceId;
   final String customerName;
   final String customerEmail;
@@ -92,18 +75,14 @@ class Appointment {
     final eventId = _text(json['eventId']);
     final idValue = json['id'];
     final id = idValue is num ? idValue.toInt() : int.tryParse(eventId) ?? 0;
-    final parsedStart = _dateTime(json['start']);
-    final parsedEnd = _dateTime(json['end']);
-    final fecha = _text(json['fecha']);
-    final hora = _text(json['hora']);
-    final estado = _text(json['estado'] ?? json['status']);
     final serviceId = json['serviceId'] ?? json['servicio_id'];
+    final estado = _text(json['estado'] ?? json['status']);
 
     return Appointment(
       id: id,
       serviceName: _text(json['servicio'] ?? json['serviceName']),
-      fecha: fecha,
-      hora: hora,
+      fecha: _text(json['fecha']),
+      hora: _text(json['hora']),
       estado: estado.isEmpty ? 'pendiente' : estado,
       eventUrl: json['eventUrl'] is String ? json['eventUrl'] as String : null,
       serviceId: serviceId is String
@@ -117,17 +96,13 @@ class Appointment {
       reservationCodeValue: json['reservationCode'] is String
           ? json['reservationCode'] as String
           : null,
-      startDateTime: parsedStart,
-      endDateTime: parsedEnd,
->>>>>>> origin/main
+      startDateTime: _dateTime(json['start']),
+      endDateTime: _dateTime(json['end']),
     );
   }
 }
 
-<<<<<<< HEAD
-=======
 DateTime? _dateTime(Object? value) =>
     value is String ? DateTime.tryParse(value)?.toLocal() : null;
 
->>>>>>> origin/main
 String _text(Object? value) => value is String ? value : '';

@@ -9,15 +9,12 @@ import '../services/google_sign_in_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_header.dart';
 import '../widgets/bottom_nav_bar.dart';
-<<<<<<< HEAD
-=======
 import '../widgets/preferences_section.dart';
 import 'ajustes_screen.dart';
-import 'citas_screen.dart';
 import 'favoritos_screen.dart';
->>>>>>> origin/main
 import 'login_screen.dart';
 import 'mis_citas_screen.dart';
+import 'servicios_screen.dart';
 
 class PerfilScreen extends StatefulWidget {
   const PerfilScreen({super.key});
@@ -79,11 +76,7 @@ class _PerfilScreenState extends State<PerfilScreen> {
           Navigator.pop(sheetContext);
           Navigator.push(
             context,
-<<<<<<< HEAD
             MaterialPageRoute<void>(builder: (_) => ServiciosScreen()),
-=======
-            MaterialPageRoute<void>(builder: (_) => const CitasScreen()),
->>>>>>> origin/main
           );
         },
       ),
@@ -185,16 +178,12 @@ class _PerfilScreenState extends State<PerfilScreen> {
     final appointments = _appointments ?? const <Appointment>[];
     final activeCount = appointments
         .where(
-<<<<<<< HEAD
-          (appointment) => appointment.start?.isAfter(DateTime.now()) ?? false,
-=======
           (appointment) =>
               (appointment.start?.isAfter(DateTime.now()) ?? false) &&
               ['pendiente', 'agendada'].contains(appointment.estado),
->>>>>>> origin/main
         )
         .length;
-    // loadMine ordena de más antigua a más reciente.
+
     final recent = appointments.isEmpty ? null : appointments.last;
 
     return Scaffold(
@@ -234,15 +223,12 @@ class _PerfilScreenState extends State<PerfilScreen> {
                       ),
                     ),
                   const SizedBox(height: 24),
-<<<<<<< HEAD
-=======
                   PreferencesSection(
                     onAppointmentsTap: _openAppointmentsScreen,
                     onFavoritesTap: _showFavorites,
                     onSettingsTap: _showSettings,
                   ),
                   const SizedBox(height: 20),
->>>>>>> origin/main
                   OutlinedButton.icon(
                     onPressed: _signingOut ? null : _signOut,
                     icon: const Icon(Icons.logout),
@@ -275,11 +261,7 @@ class _PerfilScreenState extends State<PerfilScreen> {
         ),
       ),
       bottomNavigationBar: BottomNavBar(
-<<<<<<< HEAD
         selectedIndex: 2,
-=======
-        selectedIndex: 3,
->>>>>>> origin/main
         onTap: (index) => openTab(context, index),
       ),
     );
@@ -398,11 +380,7 @@ class _PerfilScreenState extends State<PerfilScreen> {
             ? _loadAppointments
             : () => Navigator.push(
                 context,
-<<<<<<< HEAD
                 MaterialPageRoute<void>(builder: (_) => ServiciosScreen()),
-=======
-                MaterialPageRoute<void>(builder: (_) => const CitasScreen()),
->>>>>>> origin/main
               ),
         trailing: hasError ? Icons.refresh : Icons.chevron_right,
       );
@@ -514,11 +492,7 @@ class _ActionCard extends StatelessWidget {
   }
 }
 
-<<<<<<< HEAD
-class _AppointmentHistorySheet extends StatelessWidget {
-=======
 class _AppointmentHistorySheet extends StatefulWidget {
->>>>>>> origin/main
   const _AppointmentHistorySheet({
     required this.appointments,
     required this.onCancel,
@@ -564,11 +538,7 @@ class _AppointmentHistorySheetState extends State<_AppointmentHistorySheet> {
 
   @override
   Widget build(BuildContext context) {
-<<<<<<< HEAD
-    final sorted = appointments.reversed.toList();
-=======
     final sorted = _appointments.reversed.toList();
->>>>>>> origin/main
 
     return SafeArea(
       child: Padding(
@@ -706,37 +676,11 @@ class _AppointmentHistorySheetState extends State<_AppointmentHistorySheet> {
                                 label: Text(
                                   cancelling ? 'Cancelando…' : 'Cancelar cita',
                                 ),
-<<<<<<< HEAD
-                                const SizedBox(height: 4),
-                                Text(
-                                  appointment.start == null
-                                      ? 'Fecha por confirmar'
-                                      : DateFormat(
-                                          'EEEE, d MMMM · HH:mm',
-                                          'es',
-                                        ).format(appointment.start!),
-                                  style: const TextStyle(
-                                    color: AppTheme.muted,
-                                    fontSize: 11,
-                                  ),
-=======
                                 style: TextButton.styleFrom(
                                   foregroundColor: AppTheme.accent,
->>>>>>> origin/main
                                 ),
                               ),
                             ),
-<<<<<<< HEAD
-                          ),
-                          Icon(
-                            appointment.start?.isAfter(DateTime.now()) ?? false
-                                ? Icons.check_circle_outline
-                                : Icons.history,
-                            color: AppTheme.accent,
-                            size: 19,
-                          ),
-=======
->>>>>>> origin/main
                         ],
                       ),
                     );

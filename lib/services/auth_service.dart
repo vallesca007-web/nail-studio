@@ -14,6 +14,13 @@ class AuthException implements Exception {
   String toString() => message;
 }
 
+class AuthSession {
+  const AuthSession({required this.token, required this.fullName});
+
+  final String token;
+  final String fullName;
+}
+
 class AuthService {
   AuthService._();
   static final instance = AuthService._();
@@ -21,14 +28,12 @@ class AuthService {
 
   final http.Client _client = http.Client();
 
-  // Uri.resolve trataría "/api" como archivo y perdería el prefijo,
-  // por eso se arma la ruta igual que en AppointmentService.
   Uri _endpoint(String path) {
     final base = AppConfig.apiBaseUrl.replaceFirst(RegExp(r'/$'), '');
     return Uri.parse('$base/$path');
   }
 
-  Future<String> login({
+  Future<AuthSession> login({
     required String correo,
     required String contrasena,
   }) async {
@@ -37,21 +42,31 @@ class AuthService {
       correo: correo,
       contrasena: contrasena,
     );
-    if (body['token'] is! String) {
+    if (body['token'] is! String || body['nombre_completo'] is! String) {
       throw const AuthException('El servidor no devolvió la sesión.');
     }
-    return body['token'] as String;
+    return AuthSession(
+      token: body['token'] as String,
+      fullName: body['nombre_completo'] as String,
+    );
   }
 
   Future<void> register({
+    required String nombreCompleto,
     required String correo,
     required String contrasena,
   }) async {
-    await _post('auth/register', correo: correo, contrasena: contrasena);
+    await _post(
+      'auth/register',
+      nombreCompleto: nombreCompleto,
+      correo: correo,
+      contrasena: contrasena,
+    );
   }
 
   Future<Map<String, dynamic>> _post(
     String path, {
+    String? nombreCompleto,
     required String correo,
     required String contrasena,
   }) async {
@@ -61,6 +76,8 @@ class AuthService {
             _endpoint(path),
             headers: {'content-type': 'application/json'},
             body: jsonEncode({
+              if (nombreCompleto != null)
+                'nombre_completo': nombreCompleto.trim(),
               'correo': correo.trim(),
               'contrasena': contrasena,
             }),

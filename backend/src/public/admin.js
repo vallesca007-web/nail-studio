@@ -127,7 +127,8 @@ async function loadAppointments() {
       return `<article class="card">
         <div class="card-row">
           <div>
-            <h2>${escapeHtml(row.correo)}</h2>
+            <h2>${escapeHtml(row.cliente || 'Cliente sin nombre')}</h2>
+            <div class="meta">${escapeHtml(row.correo)}</div>
             <div class="meta">${escapeHtml(row.telefono || 'Sin teléfono')}</div>
           </div>
           <span class="badge">${escapeHtml(row.estado)}</span>
@@ -142,11 +143,7 @@ async function loadAppointments() {
             ? `<button class="primary confirm-button" data-id="${escapeHtml(row.id)}">Confirmar</button>
                <button class="secondary reject-button" data-id="${escapeHtml(row.id)}">Rechazar</button>`
             : ''}
-<<<<<<< HEAD
-          ${row.estado === 'agendada'
-=======
           ${['pendiente', 'agendada'].includes(row.estado)
->>>>>>> origin/main
             ? `<button class="secondary cancel-button" data-id="${escapeHtml(row.id)}">Cancelar cita</button>`
             : ''}
         </div>
@@ -255,12 +252,9 @@ document.querySelector('#serviceForm').addEventListener('submit', async (event) 
         nombre: form.get('name'),
         costo: Number(form.get('price')),
         duracion_min: Number(form.get('durationMinutes')),
-<<<<<<< HEAD
         categoria: form.get('category'),
         grupo: form.get('group'),
         descripcion: form.get('description'),
-=======
->>>>>>> origin/main
       }),
     });
     formElement.reset();
@@ -275,15 +269,15 @@ async function loadServices() {
   try {
     state.services = await api('/api/admin/services');
     const select = document.querySelector('#priceServiceId');
-    select.innerHTML = state.services.map((row) =>
+    select.innerHTML = state.services.filter((row) => row.activo).map((row) =>
       `<option value="${escapeHtml(row.id)}">${escapeHtml(row.nombre)}</option>`).join('');
     const list = document.querySelector('#servicesList');
     list.innerHTML = state.services.length ? state.services.map((row) => `<article class="card">
-<<<<<<< HEAD
       <div class="card-row"><div><h3>${escapeHtml(row.nombre)}</h3>
       <div class="meta">${escapeHtml(row.categoria)} · ${escapeHtml(row.grupo)} · ${row.duracion_min} minutos</div>
-      <div class="meta">${escapeHtml(row.descripcion || '')}</div></div>
-      <button class="secondary delete-service" data-id="${escapeHtml(row.id)}" data-name="${escapeHtml(row.nombre)}">Eliminar</button></div>
+      <div class="meta">${escapeHtml(row.descripcion || '')}</div>
+      <span class="badge">${row.activo ? 'Activo' : 'Desactivado'}</span></div>
+      <button class="secondary toggle-service" data-id="${escapeHtml(row.id)}" data-active="${row.activo ? 'true' : 'false'}">${row.activo ? 'Desactivar' : 'Activar'}</button></div>
       <details class="service-edit"><summary>Editar datos del servicio</summary>
       <form class="service-form edit-service-form" data-id="${escapeHtml(row.id)}">
         <input name="name" value="${escapeHtml(row.nombre)}" maxlength="100" required>
@@ -296,10 +290,6 @@ async function loadServices() {
         <input name="durationMinutes" type="number" min="1" max="1440" value="${row.duracion_min}" required>
         <button class="primary" type="submit">Guardar datos</button>
       </form></details>
-=======
-      <div class="card-row"><div><h3>${escapeHtml(row.nombre)}</h3><div class="meta">${row.duracion_min} minutos</div></div>
-      <button class="secondary delete-service" data-id="${escapeHtml(row.id)}" data-name="${escapeHtml(row.nombre)}">Eliminar</button></div>
->>>>>>> origin/main
       <div class="price-line">Costo: $<input class="service-price" data-id="${escapeHtml(row.id)}" type="number" min="0.01" step="0.01" value="${Number(row.costo).toFixed(2)}">
       <button class="primary save-price" data-id="${escapeHtml(row.id)}">Guardar</button></div>
     </article>`).join('') : '<div class="card">No hay servicios.</div>';
@@ -311,7 +301,6 @@ async function loadServices() {
         loadServices();
       } catch (error) { message(error.message, true); }
     }));
-<<<<<<< HEAD
     document.querySelectorAll('.edit-service-form').forEach((formElement) => {
       formElement.addEventListener('submit', async (event) => {
         event.preventDefault();
@@ -332,13 +321,14 @@ async function loadServices() {
         } catch (error) { message(error.message, true); }
       });
     });
-=======
->>>>>>> origin/main
-    document.querySelectorAll('.delete-service').forEach((button) => button.addEventListener('click', async () => {
-      if (!confirm(`¿Eliminar ${button.dataset.name}?`)) return;
+    document.querySelectorAll('.toggle-service').forEach((button) => button.addEventListener('click', async () => {
+      const active = button.dataset.active !== 'true';
       try {
-        await api(`/api/admin/services/${encodeURIComponent(button.dataset.id)}`, { method:'DELETE', body:'{}' });
-        message('Servicio eliminado o desactivado.');
+        await api(`/api/admin/services/${encodeURIComponent(button.dataset.id)}`, {
+          method: 'PUT',
+          body: JSON.stringify({ activo: active }),
+        });
+        message(active ? 'Servicio activado.' : 'Servicio desactivado; seguirá visible en administración.');
         loadServices();
       } catch (error) { message(error.message, true); }
     }));

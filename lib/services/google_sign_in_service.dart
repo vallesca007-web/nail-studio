@@ -25,8 +25,8 @@ class GoogleSignInService {
   Future<void>? _initialization;
   GoogleSignInAccount? _account;
 
-  Future<void> _ensureInitialized() => _initialization ??=
-      _googleSignIn.initialize(
+  Future<void> _ensureInitialized() =>
+      _initialization ??= _googleSignIn.initialize(
         clientId: kIsWeb ? AppConfig.googleServerClientId : null,
         serverClientId: AppConfig.googleServerClientId,
       );

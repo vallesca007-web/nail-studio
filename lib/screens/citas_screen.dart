@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../config/app_config.dart';
+import '../models/appointment.dart';
+import '../models/studio_service.dart';
 import '../navigation/tabs.dart';
 import '../services/app_session.dart';
 import '../services/appointment_service.dart';
+import '../services/service_catalog_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_header.dart';
 import '../widgets/bottom_nav_bar.dart';
@@ -26,37 +29,49 @@ class CitasScreen extends StatefulWidget {
     this.serviceName,
     this.serviceCost,
     this.serviceDurationMinutes,
+    this.appointment,
   });
 
   final int? serviceId;
   final String? serviceName;
   final double? serviceCost;
   final int? serviceDurationMinutes;
+  final Appointment? appointment;
 
   @override
   State<CitasScreen> createState() => _CitasScreenState();
 }
 
 class _CitasScreenState extends State<CitasScreen> {
-<<<<<<< HEAD
-=======
-  static const _serviceName = 'Manicura y Esmaltado';
-  static const _serviceDuration = AppConfig.signatureServiceDuration;
-
->>>>>>> origin/main
   DateTime _selectedDay = _initialBookingDay();
   DateTime? _selectedSlot;
   List<DateTime> _availableSlots = [];
+  List<DateTime> _unavailableSlots = [];
+  Map<String, bool> _weekAvailability = {};
   bool _loadingSlots = true;
   bool _booking = false;
+  bool _loadingServices = false;
   String? _errorMessage;
+  String? _serviceError;
   int _availabilityRequest = 0;
   double _servicePrice = AppConfig.signatureServicePrice;
+  StudioService? _selectedService;
+  List<StudioService> _editableServices = [];
   final TextEditingController _phoneController = TextEditingController();
 
-  int get _serviceId => widget.serviceId ?? AppConfig.signatureServiceId;
-  String get _serviceName => widget.serviceName ?? 'Manicura y Esmaltado';
+  bool get _isEditing => widget.appointment != null;
+  int get _serviceId =>
+      _selectedService?.id ??
+      int.tryParse(widget.appointment?.serviceId ?? '') ??
+      widget.serviceId ??
+      AppConfig.signatureServiceId;
+  String get _serviceName =>
+      _selectedService?.name ??
+      widget.appointment?.serviceName ??
+      widget.serviceName ??
+      'Manicura y Esmaltado';
   int get _serviceDurationMinutes =>
+      _selectedService?.durationMinutes ??
       widget.serviceDurationMinutes ??
       AppConfig.signatureServiceDuration.inMinutes;
 
@@ -64,6 +79,11 @@ class _CitasScreenState extends State<CitasScreen> {
   void initState() {
     super.initState();
     _servicePrice = widget.serviceCost ?? AppConfig.signatureServicePrice;
+    final appointmentStart = widget.appointment?.start;
+    if (appointmentStart != null) {
+      _selectedDay = DateUtils.dateOnly(appointmentStart);
+    }
+    if (_isEditing) _loadEditableServices();
     _loadSlots();
   }
 
@@ -80,15 +100,19 @@ class _CitasScreenState extends State<CitasScreen> {
       _loadingSlots = true;
       _errorMessage = null;
       _selectedSlot = null;
+      _weekAvailability = {};
     });
     try {
       final availability = await AppointmentService.instance.getAvailability(
         date: day,
         serviceId: _serviceId,
+        appointmentId: widget.appointment?.id,
       );
       if (!mounted || request != _availabilityRequest) return;
       setState(() {
         _availableSlots = availability.all;
+        _unavailableSlots = availability.unavailable;
+        _weekAvailability = availability.days;
         if (availability.price != null) _servicePrice = availability.price!;
         _loadingSlots = false;
       });
@@ -99,6 +123,53 @@ class _CitasScreenState extends State<CitasScreen> {
         _loadingSlots = false;
       });
     }
+  }
+
+  Future<void> _loadEditableServices() async {
+    setState(() {
+      _loadingServices = true;
+      _serviceError = null;
+    });
+    try {
+      final categories = await Future.wait([
+        ServiceCatalogService.instance.loadServices(category: 'manicura'),
+        ServiceCatalogService.instance.loadServices(category: 'pedicura'),
+      ]);
+      final servicesById = <int, StudioService>{
+        for (final service in categories.expand((services) => services))
+          service.id: service,
+      };
+      if (!mounted) return;
+      setState(() {
+        _editableServices = servicesById.values.toList()
+          ..sort((first, second) => first.name.compareTo(second.name));
+        _loadingServices = false;
+      });
+    } on ServiceCatalogException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _serviceError = error.message;
+        _loadingServices = false;
+      });
+    }
+  }
+
+  void _selectService(int serviceId) {
+    StudioService? service;
+    for (final item in _editableServices) {
+      if (item.id == serviceId) {
+        service = item;
+        break;
+      }
+    }
+    if (service == null) return;
+    final selectedService = service;
+    if (selectedService.id == _serviceId) return;
+    setState(() {
+      _selectedService = selectedService;
+      _servicePrice = selectedService.cost;
+    });
+    _loadSlots();
   }
 
   void _selectDay(DateTime day) {
@@ -162,14 +233,26 @@ class _CitasScreenState extends State<CitasScreen> {
           'Inicia sesión para confirmar tu cita.',
         );
       }
-      final appointment = await AppointmentService.instance.createAppointment(
-        serviceId: _serviceId,
-        date: day,
-        time: slot,
-        token: session.authToken,
-        customerPhone: _phoneController.text,
-      );
+      final appointment = widget.appointment == null
+          ? await AppointmentService.instance.createAppointment(
+              serviceId: _serviceId,
+              date: day,
+              time: slot,
+              token: session.authToken,
+              customerPhone: _phoneController.text,
+            )
+          : await AppointmentService.instance.updateAppointment(
+              appointmentId: widget.appointment!.id,
+              serviceId: _serviceId,
+              date: day,
+              time: slot,
+              token: session.authToken,
+            );
       if (!mounted) return;
+      if (_isEditing) {
+        Navigator.pop(context, true);
+        return;
+      }
       Navigator.pushReplacement(
         context,
         MaterialPageRoute<void>(
@@ -215,6 +298,12 @@ class _CitasScreenState extends State<CitasScreen> {
     final today = DateUtils.dateOnly(DateTime.now());
     final morning = _availableSlots.where((slot) => slot.hour < 12).toList();
     final afternoon = _availableSlots.where((slot) => slot.hour >= 12).toList();
+    final unavailableMorning = _unavailableSlots
+        .where((slot) => slot.hour < 12)
+        .toList();
+    final unavailableAfternoon = _unavailableSlots
+        .where((slot) => slot.hour >= 12)
+        .toList();
     final canConfirm = _selectedSlot != null && !_booking && !_loadingSlots;
     final compactHeader = MediaQuery.sizeOf(context).width < 360;
 
@@ -269,7 +358,7 @@ class _CitasScreenState extends State<CitasScreen> {
                       Expanded(
                         flex: 3,
                         child: Text(
-                          'Agendar cita',
+                          _isEditing ? 'Editar cita' : 'Agendar cita',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.center,
@@ -293,16 +382,56 @@ class _CitasScreenState extends State<CitasScreen> {
                   ),
                   const SizedBox(height: 17),
                   _serviceCard(),
-                  const SizedBox(height: 14),
-                  TextField(
-                    controller: _phoneController,
-                    keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(
-                      labelText: 'Teléfono (opcional)',
-                      hintText: 'Ej. 656 123 4567',
-                      prefixIcon: Icon(Icons.phone_outlined),
+                  if (_isEditing) ...[
+                    const SizedBox(height: 12),
+                    if (_loadingServices)
+                      const LinearProgressIndicator(color: AppTheme.accent)
+                    else if (_serviceError != null)
+                      _buildErrorCard(
+                        message: _serviceError!,
+                        onRetry: _loadEditableServices,
+                      )
+                    else
+                      DropdownButtonFormField<int>(
+                        initialValue:
+                            _editableServices.any(
+                              (service) => service.id == _serviceId,
+                            )
+                            ? _serviceId
+                            : null,
+                        decoration: const InputDecoration(
+                          labelText: 'Cambiar servicio',
+                          prefixIcon: Icon(Icons.spa_outlined),
+                        ),
+                        items: _editableServices
+                            .map(
+                              (service) => DropdownMenuItem(
+                                value: service.id,
+                                child: Text(
+                                  '${service.name} · ${NumberFormat.currency(name: AppConfig.currencyCode).format(service.cost)}',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: _loadingServices
+                            ? null
+                            : (id) {
+                                if (id != null) _selectService(id);
+                              },
+                      ),
+                  ] else ...[
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: _phoneController,
+                      keyboardType: TextInputType.phone,
+                      decoration: const InputDecoration(
+                        labelText: 'Teléfono (opcional)',
+                        hintText: 'Ej. 656 123 4567',
+                        prefixIcon: Icon(Icons.phone_outlined),
+                      ),
                     ),
-                  ),
+                  ],
                   const SizedBox(height: 23),
                   _sectionHeader('PASO 01', 'Selecciona Fecha'),
                   const SizedBox(height: 12),
@@ -340,7 +469,7 @@ class _CitasScreenState extends State<CitasScreen> {
                     )
                   else if (_errorMessage != null)
                     const SizedBox.shrink()
-                  else if (_availableSlots.isEmpty)
+                  else if (_availableSlots.isEmpty && _unavailableSlots.isEmpty)
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 20),
                       child: Text(
@@ -351,15 +480,23 @@ class _CitasScreenState extends State<CitasScreen> {
                     )
                   else ...[
                     const SizedBox(height: 14),
-                    _timeGroup('MAÑANA', Icons.wb_sunny_outlined, morning),
+                    _timeGroup('MAÑANA', Icons.wb_sunny_outlined, [
+                      ...morning,
+                      ...unavailableMorning,
+                    ]),
                     const SizedBox(height: 15),
-                    _timeGroup('TARDE', Icons.nights_stay_outlined, afternoon),
+                    _timeGroup('TARDE', Icons.nights_stay_outlined, [
+                      ...afternoon,
+                      ...unavailableAfternoon,
+                    ]),
                   ],
                   const SizedBox(height: 22),
                   _specialistCard(),
                   const SizedBox(height: 18),
                   PillButton(
-                    label: _booking ? 'Confirmando…' : 'Confirmar cita',
+                    label: _booking
+                        ? (_isEditing ? 'Guardando…' : 'Confirmando…')
+                        : (_isEditing ? 'Guardar cambios' : 'Confirmar cita'),
                     icon: Icons.arrow_forward_rounded,
                     onPressed: canConfirm ? _confirmAppointment : null,
                   ),
@@ -376,11 +513,7 @@ class _CitasScreenState extends State<CitasScreen> {
         ),
       ),
       bottomNavigationBar: BottomNavBar(
-<<<<<<< HEAD
         selectedIndex: 1,
-=======
-        selectedIndex: 2,
->>>>>>> origin/main
         onTap: (index) => openTab(context, index),
       ),
     );
@@ -487,12 +620,20 @@ class _CitasScreenState extends State<CitasScreen> {
         final day = weekStart.add(Duration(days: index));
         final selected = _sameDay(day, _selectedDay);
         final disabled = day.isBefore(today) || day.weekday == DateTime.sunday;
+        final dayAvailability =
+            _weekAvailability[DateFormat('yyyy-MM-dd').format(day)];
+        final unavailable = dayAvailability == false;
+        final dayOpacity = disabled || unavailable
+            ? 0.38
+            : dayAvailability == true
+            ? 1.0
+            : 0.65;
         final weekday = DateFormat('EEE', 'es').format(day);
         return Expanded(
           child: GestureDetector(
             onTap: disabled ? null : () => _selectDay(day),
             child: Opacity(
-              opacity: disabled ? 0.38 : 1,
+              opacity: dayOpacity,
               child: Column(
                 children: [
                   Text(
@@ -508,10 +649,19 @@ class _CitasScreenState extends State<CitasScreen> {
                     width: 40,
                     height: 54,
                     decoration: BoxDecoration(
-                      color: selected ? AppTheme.button : AppTheme.surface,
+                      color: selected && !unavailable
+                          ? AppTheme.button
+                          : unavailable
+                          ? AppTheme.text.withValues(alpha: 0.08)
+                          : AppTheme.surface,
                       borderRadius: BorderRadius.circular(18),
                       border: selected
-                          ? Border.all(color: AppTheme.heroPink, width: 2)
+                          ? Border.all(
+                              color: unavailable
+                                  ? AppTheme.muted
+                                  : AppTheme.heroPink,
+                              width: 2,
+                            )
                           : null,
                     ),
                     child: Column(
@@ -550,6 +700,10 @@ class _CitasScreenState extends State<CitasScreen> {
 
   Widget _timeGroup(String title, IconData icon, List<DateTime> times) {
     if (times.isEmpty) return const SizedBox.shrink();
+    final sortedTimes = [...times]
+      ..sort((first, second) {
+        return first.compareTo(second);
+      });
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -568,7 +722,7 @@ class _CitasScreenState extends State<CitasScreen> {
         ),
         const SizedBox(height: 9),
         GridView.builder(
-          itemCount: times.length,
+          itemCount: sortedTimes.length,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -578,17 +732,34 @@ class _CitasScreenState extends State<CitasScreen> {
             mainAxisExtent: 42,
           ),
           itemBuilder: (context, index) {
-            final time = times[index];
+            final time = sortedTimes[index];
             final selected =
                 _selectedSlot != null && _sameTime(_selectedSlot!, time);
+            final unavailable = _unavailableSlots.any(
+              (slot) => _sameTime(slot, time),
+            );
             return OutlinedButton(
-              onPressed: () => setState(() => _selectedSlot = time),
+              onPressed: unavailable
+                  ? null
+                  : () => setState(() => _selectedSlot = time),
               style: OutlinedButton.styleFrom(
-                foregroundColor: selected ? AppTheme.surface : AppTheme.text,
-                backgroundColor: selected ? AppTheme.button : AppTheme.surface,
+                foregroundColor: unavailable
+                    ? AppTheme.muted
+                    : selected
+                    ? AppTheme.surface
+                    : AppTheme.text,
+                backgroundColor: unavailable
+                    ? AppTheme.text.withValues(alpha: 0.06)
+                    : selected
+                    ? AppTheme.button
+                    : AppTheme.surface,
                 disabledForegroundColor: AppTheme.disabled,
                 side: BorderSide(
-                  color: selected ? AppTheme.button : AppTheme.softPink,
+                  color: unavailable
+                      ? AppTheme.muted.withValues(alpha: 0.4)
+                      : selected
+                      ? AppTheme.button
+                      : AppTheme.softPink,
                 ),
                 shape: const StadiumBorder(),
                 padding: EdgeInsets.zero,
@@ -648,6 +819,13 @@ class _CitasScreenState extends State<CitasScreen> {
   }
 
   Widget _errorCard() {
+    return _buildErrorCard(message: _errorMessage!, onRetry: _loadSlots);
+  }
+
+  Widget _buildErrorCard({
+    required String message,
+    required VoidCallback onRetry,
+  }) {
     return Container(
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
@@ -660,11 +838,11 @@ class _CitasScreenState extends State<CitasScreen> {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              _errorMessage!,
+              message,
               style: const TextStyle(color: AppTheme.text, fontSize: 11),
             ),
           ),
-          TextButton(onPressed: _loadSlots, child: const Text('Reintentar')),
+          TextButton(onPressed: onRetry, child: const Text('Reintentar')),
         ],
       ),
     );

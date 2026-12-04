@@ -7,19 +7,14 @@ const { loadEnvironment } = require('../src/config/env');
 loadEnvironment();
 
 const files = {
+  schema: '../database/AnneBD.sql',
   'setup-local': '../database/setup-local.sql',
-  schema: '../database/schema.sql',
-  seed: '../database/seed.sql',
-<<<<<<< HEAD
-  promotions: '../database/promotions.sql',
-=======
-  upgrade: '../database/upgrade.sql',
   ensure: '../database/ensure.sql',
->>>>>>> origin/main
+  upgrade: '../database/upgrade.sql',
 };
 
 const type = process.argv[2];
-const dbName = process.env.DB_NAME || 'anne_nail_studio';
+const dbName = process.env.DB_NAME || 'AnneBD';
 let connection;
 
 function ask(question, fallbackMessage) {
@@ -36,16 +31,14 @@ function ask(question, fallbackMessage) {
   });
 }
 
-// El nombre se interpola en el SQL, asi que solo se aceptan identificadores simples.
 function quotedDatabase() {
-  if (!/^[A-Za-z0-9_$]+$/.test(dbName)) {
-    throw new Error(`DB_NAME no es un nombre de base valido: ${dbName}`);
+  if (dbName !== 'AnneBD') {
+    throw new Error('DB_NAME debe ser AnneBD para usar la base consolidada.');
   }
-  return `\`${dbName}\``;
+  return '`AnneBD`';
 }
 
 async function rootPassword() {
-  // Una variable definida pero vacia es valida: root sin contrasena.
   if (process.env.DB_ROOT_PASSWORD !== undefined) return process.env.DB_ROOT_PASSWORD;
   return ask(
     'Contrasena root de MySQL local: ',
@@ -56,90 +49,57 @@ async function rootPassword() {
 function readSql(file) {
   return fs
     .readFileSync(path.resolve(__dirname, files[file]), 'utf8')
-    .replaceAll('__DB_NAME__', quotedDatabase());
+    .replaceAll('__DB_NAME__', quotedDatabase())
+    .replaceAll('REEMPLAZAR_CON_DB_PASSWORD', process.env.DB_PASSWORD || '');
 }
 
-// CREATE TABLE IF NOT EXISTS no toca una tabla vieja con otras columnas:
-// se avisa para que no falle despues como "Unknown column" en la API.
-const expectedColumns = {
-  usuarios: ['correo', 'contrasena_hash'],
-  citas: ['manicurista_id', 'fecha', 'hora', 'hora_fin', 'precio'],
-};
-
-<<<<<<< HEAD
-async function ensureServiceColumns() {
-  const [rows] = await connection.query(
+async function ensureColumns(table, columns) {
+  const [rows] = await connection.execute(
     `SELECT COLUMN_NAME FROM information_schema.COLUMNS
-     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'servicios'`,
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?`,
+    [table],
   );
   const existing = new Set(rows.map((row) => row.COLUMN_NAME));
-  const additions = [
-    ['categoria', "ADD COLUMN categoria VARCHAR(20) NOT NULL DEFAULT 'manicura'"],
-    ['grupo', "ADD COLUMN grupo VARCHAR(60) NOT NULL DEFAULT 'Manicura'"],
-    ['descripcion', 'ADD COLUMN descripcion VARCHAR(255) NULL'],
-    ['orden', 'ADD COLUMN orden INT NOT NULL DEFAULT 0'],
-  ];
-
-  for (const [name, definition] of additions) {
+  for (const [name, definition] of columns) {
     if (existing.has(name)) continue;
-    await connection.query(`ALTER TABLE servicios ${definition}`);
-    if (name === 'categoria') {
-      await connection.query(
-        'ALTER TABLE servicios MODIFY COLUMN categoria VARCHAR(20) NOT NULL',
-      );
-    }
-    if (name === 'grupo') {
-      await connection.query(
-        'ALTER TABLE servicios MODIFY COLUMN grupo VARCHAR(60) NOT NULL',
-      );
-    }
-    console.log(`Columna servicios.${name} agregada.`);
+    await connection.query(`ALTER TABLE \`${table}\` ADD COLUMN ${definition}`);
+    console.log(`Columna ${table}.${name} agregada.`);
   }
 }
 
-=======
->>>>>>> origin/main
-async function warnIfLegacy() {
-  for (const [table, expected] of Object.entries(expectedColumns)) {
-    const [rows] = await connection.query(
-      'SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?',
-      [table],
-    );
-    const columns = rows.map((row) => row.COLUMN_NAME);
-    const missing = expected.filter((column) => !columns.includes(column));
-    if (missing.length > 0) {
-      console.warn(
-        `Aviso: la tabla ${table} ya existia sin ${missing.join(', ')}. ` +
-        'Si no hay datos que conservar, ejecuta npm run db:reset.',
-      );
-    }
+async function ensureLegacyColumns() {
+  await ensureColumns('usuarios', [
+    ['nombre_completo', "nombre_completo VARCHAR(160) NOT NULL DEFAULT ''"],
+  ]);
+  await ensureColumns('servicios', [
+    ['categoria', "categoria VARCHAR(20) NOT NULL DEFAULT 'manicura'"],
+    ['grupo', "grupo VARCHAR(60) NOT NULL DEFAULT 'Manicura'"],
+    ['descripcion', 'descripcion VARCHAR(255) NULL'],
+    ['orden', 'orden INT NOT NULL DEFAULT 0'],
+  ]);
+}
+
+async function applySchema() {
+  const contents = readSql('schema');
+  const seedStart = contents.search(/^[\t ]*INSERT\s+INTO\s+servicios\b/im);
+  if (seedStart < 0) {
+    throw new Error('AnneBD.sql no contiene los datos iniciales de servicios.');
   }
+  const schema = contents.slice(0, seedStart);
+  const seed = contents.slice(seedStart);
+  await connection.query(schema);
+  await ensureLegacyColumns();
+  await connection.query(seed);
+  await connection.query(readSql('ensure'));
 }
 
 async function main() {
-  if (!files[type] && type !== 'reset') {
-<<<<<<< HEAD
-    throw new Error('Uso: npm run db:setup | db:schema | db:seed | db:promotions | db:reset');
+  if (!['setup', 'schema', 'setup-local', 'upgrade', 'reset'].includes(type)) {
+    throw new Error(
+      'Uso: npm run db:setup | db:schema | db:upgrade | db:reset',
+    );
   }
   const database = quotedDatabase();
-  if (dbName !== 'anne_nail_studio') {
-    throw new Error('DB_NAME debe ser anne_nail_studio para evitar crear otra base.');
-  }
-=======
-    throw new Error('Uso: npm run db:setup | db:schema | db:seed | db:upgrade | db:reset');
-  }
-  const database = quotedDatabase();
->>>>>>> origin/main
-
-  let sql = null;
-  if (type !== 'reset') {
-    sql = readSql(type);
-    if (type === 'setup-local') {
-      const password = process.env.DB_PASSWORD;
-      if (!password) throw new Error('Falta DB_PASSWORD en .env.');
-      sql = sql.replaceAll('REEMPLAZAR_CON_DB_PASSWORD', password);
-    }
-  }
 
   if (type === 'reset') {
     const answer = process.argv[3] === '--yes'
@@ -151,8 +111,6 @@ async function main() {
     if (answer.trim() !== dbName) throw new Error('Cancelado: no se borro nada.');
   }
 
-  // Esquema, semilla y permisos son tareas administrativas: se hacen como root
-  // para que el usuario de la app no necesite CREATE/ALTER/DROP.
   connection = await mysql.createConnection({
     host: process.env.DB_HOST || '127.0.0.1',
     port: Number(process.env.DB_PORT || 3306),
@@ -169,24 +127,16 @@ async function main() {
   );
   await connection.query(`USE ${database}`);
 
-  if (type === 'reset') {
-    await connection.query(readSql('schema'));
-    await connection.query(readSql('seed'));
-  } else {
-    await connection.query(sql);
+  if (type === 'schema' || type === 'reset' || type === 'setup') {
+    await applySchema();
+    if (type === 'setup') await connection.query(readSql('setup-local'));
+  } else if (type === 'setup-local') {
+    await connection.query(readSql('setup-local'));
+  } else if (type === 'upgrade') {
+    await ensureLegacyColumns();
+    await connection.query(readSql('ensure'));
+    await connection.query(readSql('upgrade'));
   }
-<<<<<<< HEAD
-  if (type === 'schema') {
-    await ensureServiceColumns();
-    await warnIfLegacy();
-  }
-=======
-  // Los ajustes de ensure.sql son idempotentes y dejan al dia una base creada
-  // con una version anterior del esquema.
-  if (type === 'schema' || type === 'reset') await connection.query(readSql('ensure'));
-
-  if (type === 'schema') await warnIfLegacy();
->>>>>>> origin/main
 
   await connection.end();
   console.log(`Ejecutado en la base ${dbName}.`);

@@ -11,7 +11,8 @@
     "env:init": "npm --prefix backend run env:init",
     "db:setup": "npm --prefix backend run db:setup",
     "db:schema": "npm --prefix backend run db:schema",
-    "db:seed": "npm --prefix backend run db:seed",
+    "db:upgrade": "npm --prefix backend run db:upgrade",
+    "db:reset": "npm --prefix backend run db:reset",
     "db:check": "npm --prefix backend run db:check"
   },
   "repository": {
@@ -25,12 +26,5 @@
   "bugs": {
     "url": "https://github.com/vallesca007-web/nail-studio/issues"
   },
-  "homepage": "https://github.com/vallesca007-web/nail-studio#readme",
-  "dependencies": {
-    "bcrypt": "^6.0.0",
-    "cors": "^2.8.6",
-    "dotenv": "^18.0.10",
-    "express": "^5.3.0",
-    "mysql2": "^3.24.6"
-  }
+  "homepage": "https://github.com/vallesca007-web/nail-studio#readme"
 }

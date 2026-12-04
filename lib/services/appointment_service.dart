@@ -12,14 +12,24 @@ class AppointmentAvailability {
   const AppointmentAvailability({
     required this.morning,
     required this.afternoon,
+    required this.unavailableMorning,
+    required this.unavailableAfternoon,
+    required this.days,
     this.price,
   });
 
   final List<DateTime> morning;
   final List<DateTime> afternoon;
+  final List<DateTime> unavailableMorning;
+  final List<DateTime> unavailableAfternoon;
+  final Map<String, bool> days;
   final double? price;
 
   List<DateTime> get all => [...morning, ...afternoon];
+  List<DateTime> get unavailable => [
+    ...unavailableMorning,
+    ...unavailableAfternoon,
+  ];
 }
 
 class AppointmentServiceException implements Exception {
@@ -37,7 +47,8 @@ class AppointmentService {
 
   static final AppointmentService instance = AppointmentService._();
   static const _timeout = Duration(seconds: 15);
-  static const _invalidResponse = 'El servidor devolvió una respuesta inválida.';
+  static const _invalidResponse =
+      'El servidor devolvió una respuesta inválida.';
 
   final http.Client _client = http.Client();
 
@@ -49,14 +60,16 @@ class AppointmentService {
   Future<AppointmentAvailability> getAvailability({
     required DateTime date,
     required int serviceId,
+    int? appointmentId,
   }) async {
     final dateValue = _formatDate(date);
     final body = _asMap(
       await _send(
         () => _client.get(
-          _endpoint('availability', {
+          _endpoint('availability/week', {
             'date': dateValue,
             'serviceId': '$serviceId',
+            if (appointmentId != null) 'appointmentId': '$appointmentId',
           }),
         ),
       ),
@@ -64,6 +77,12 @@ class AppointmentService {
     return AppointmentAvailability(
       morning: _parseTimes(dateValue, body['morning']),
       afternoon: _parseTimes(dateValue, body['afternoon']),
+      unavailableMorning: _parseTimes(dateValue, body['unavailableMorning']),
+      unavailableAfternoon: _parseTimes(
+        dateValue,
+        body['unavailableAfternoon'],
+      ),
+      days: _parseDays(body['days']),
       price: body['costo'] is num ? (body['costo'] as num).toDouble() : null,
     );
   }
@@ -96,7 +115,6 @@ class AppointmentService {
     return Appointment.fromJson(body);
   }
 
-  /// Citas de la usuaria, de la más antigua a la más reciente.
   Future<List<Appointment>> loadMine({required String token}) async {
     if (token.isEmpty) {
       throw const AppointmentServiceException(
@@ -125,8 +143,6 @@ class AppointmentService {
     });
   }
 
-<<<<<<< HEAD
-=======
   Future<void> cancelAppointment({
     required int appointmentId,
     required String token,
@@ -144,8 +160,37 @@ class AppointmentService {
     );
   }
 
->>>>>>> origin/main
-  /// Envía la petición y traduce los fallos de red a mensajes para la usuaria.
+  Future<Appointment> updateAppointment({
+    required int appointmentId,
+    required int serviceId,
+    required DateTime date,
+    required DateTime time,
+    required String token,
+  }) async {
+    if (token.isEmpty) {
+      throw const AppointmentServiceException(
+        'Inicia sesión para editar tu cita.',
+      );
+    }
+    final body = _asMap(
+      await _send(
+        () => _client.put(
+          _endpoint('appointments/$appointmentId'),
+          headers: {
+            'content-type': 'application/json',
+            'authorization': 'Bearer $token',
+          },
+          body: jsonEncode({
+            'servicio_id': serviceId,
+            'fecha': _formatDate(date),
+            'hora': _formatTime(time),
+          }),
+        ),
+      ),
+    );
+    return Appointment.fromJson(body);
+  }
+
   Future<Object?> _send(Future<http.Response> Function() request) async {
     try {
       final response = await request().timeout(_timeout);
@@ -192,6 +237,22 @@ class AppointmentService {
       }
       return parsed;
     }).toList();
+  }
+
+  Map<String, bool> _parseDays(Object? values) {
+    if (values is! List) {
+      throw const AppointmentServiceException(_invalidResponse);
+    }
+    final days = <String, bool>{};
+    for (final value in values) {
+      if (value is! Map<String, dynamic> ||
+          value['date'] is! String ||
+          value['available'] is! bool) {
+        throw const AppointmentServiceException(_invalidResponse);
+      }
+      days[value['date'] as String] = value['available'] as bool;
+    }
+    return days;
   }
 
   String _formatDate(DateTime date) =>

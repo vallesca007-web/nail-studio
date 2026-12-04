@@ -8,14 +8,9 @@
     "test": "node --test",
     "hash-password": "node scripts/hash-password.js",
     "env:init": "node scripts/env-init.js",
-    "db:setup": "node scripts/run-sql.js setup-local",
+    "db:setup": "node scripts/run-sql.js setup",
     "db:schema": "node scripts/run-sql.js schema",
-    "db:seed": "node scripts/run-sql.js seed",
-<<<<<<< HEAD
-    "db:promotions": "node scripts/run-sql.js promotions",
-=======
     "db:upgrade": "node scripts/run-sql.js upgrade",
->>>>>>> origin/main
     "db:reset": "node scripts/run-sql.js reset",
     "db:check": "node scripts/db-check.js"
   },

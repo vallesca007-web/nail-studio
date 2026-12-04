@@ -95,7 +95,6 @@ module.exports = function createAdminRoutes(pool) {
     response.json({ ok: true, user: request.admin.user });
   });
 
-<<<<<<< HEAD
   router.get('/promotions', requireAdmin, async (request, response, next) => {
     try {
       const [rows] = await pool.execute(
@@ -167,12 +166,6 @@ module.exports = function createAdminRoutes(pool) {
         `SELECT id, nombre, costo, duracion_min, activo, categoria, grupo,
                 descripcion, orden
          FROM servicios ORDER BY categoria, grupo, orden, nombre`,
-=======
-  router.get('/services', requireAdmin, async (request, response, next) => {
-    try {
-      const [rows] = await pool.execute(
-        'SELECT id, nombre, costo, duracion_min, activo FROM servicios ORDER BY nombre',
->>>>>>> origin/main
       );
       response.json(rows);
     } catch (error) {
@@ -182,7 +175,6 @@ module.exports = function createAdminRoutes(pool) {
 
   router.post('/services', requireAdmin, async (request, response, next) => {
     try {
-<<<<<<< HEAD
       const nombre = typeof request.body?.nombre === 'string' ? request.body.nombre.trim() : '';
       const costo = Number(request.body?.costo);
       const duracion = Number(request.body?.duracion_min);
@@ -207,19 +199,6 @@ module.exports = function createAdminRoutes(pool) {
         id: result.insertId, nombre, costo, duracion_min: duracion, activo: true,
         categoria, grupo, descripcion, orden: 0,
       });
-=======
-      const nombre = String(request.body?.nombre || '').trim();
-      const costo = Number(request.body?.costo);
-      const duracion = Number(request.body?.duracion_min);
-      if (!nombre || nombre.length > 100) return response.status(400).json({ error: 'El nombre no es válido.' });
-      if (!Number.isFinite(costo) || costo <= 0) return response.status(400).json({ error: 'El costo debe ser mayor que cero.' });
-      if (!Number.isInteger(duracion) || duracion <= 0) return response.status(400).json({ error: 'La duración no es válida.' });
-      const [result] = await pool.execute(
-        'INSERT INTO servicios (nombre, costo, duracion_min, activo) VALUES (?, ?, ?, TRUE)',
-        [nombre, costo, duracion],
-      );
-      response.status(201).json({ id: result.insertId, nombre, costo, duracion_min: duracion, activo: true });
->>>>>>> origin/main
     } catch (error) {
       next(error);
     }
@@ -229,9 +208,10 @@ module.exports = function createAdminRoutes(pool) {
     try {
       const [rows] = await pool.execute('SELECT * FROM servicios WHERE id = ?', [request.params.id]);
       if (!rows.length) return response.status(404).json({ error: 'Servicio inexistente.' });
-      const costo = request.body?.costo === undefined ? rows[0].costo : Number(request.body.costo);
-      const duracion = request.body?.duracion_min === undefined ? rows[0].duracion_min : Number(request.body.duracion_min);
-<<<<<<< HEAD
+      const costo = request.body?.costo === undefined ? Number(rows[0].costo) : Number(request.body.costo);
+      const duracion = request.body?.duracion_min === undefined
+        ? Number(rows[0].duracion_min)
+        : Number(request.body.duracion_min);
       const nombre = request.body?.nombre === undefined
         ? rows[0].nombre
         : typeof request.body.nombre === 'string' ? request.body.nombre.trim() : '';
@@ -261,15 +241,6 @@ module.exports = function createAdminRoutes(pool) {
              descripcion=?, orden=?
          WHERE id=?`,
         [nombre, costo, duracion, activo, categoria, grupo, descripcion, orden, request.params.id],
-=======
-      const nombre = request.body?.nombre?.trim() || rows[0].nombre;
-      const activo = typeof request.body?.activo === 'boolean' ? request.body.activo : rows[0].activo;
-      if (!Number.isFinite(costo) || costo <= 0) return response.status(400).json({ error: 'El costo debe ser mayor que cero.' });
-      if (!Number.isInteger(duracion) || duracion <= 0) return response.status(400).json({ error: 'La duración no es válida.' });
-      await pool.execute(
-        'UPDATE servicios SET nombre=?, costo=?, duracion_min=?, activo=? WHERE id=?',
-        [nombre, costo, duracion, activo, request.params.id],
->>>>>>> origin/main
       );
       const [updated] = await pool.execute('SELECT * FROM servicios WHERE id = ?', [request.params.id]);
       response.json(updated[0]);
@@ -380,12 +351,13 @@ module.exports = function createAdminRoutes(pool) {
         params.push(fecha);
       }
       if (search) {
-        where.push('u.correo LIKE ?');
-        params.push(`%${search}%`);
+        where.push('(u.nombre_completo LIKE ? OR u.correo LIKE ?)');
+        params.push(`%${search}%`, `%${search}%`);
       }
       const [rows] = await pool.execute(
         `SELECT c.id,c.fecha,c.hora,c.hora_fin,c.precio,c.telefono,c.estado,c.google_event_id,
-                s.nombre AS servicio,m.nombre AS manicurista,u.correo
+                s.nombre AS servicio,m.nombre AS manicurista,u.correo,
+                u.nombre_completo AS cliente
          FROM citas c
          JOIN servicios s ON s.id=c.servicio_id
          JOIN usuarios u ON u.id=c.usuario_id
@@ -410,7 +382,8 @@ module.exports = function createAdminRoutes(pool) {
   router.post('/appointments/:id/confirm', requireAdmin, async (request, response, next) => {
     try {
       const [rows] = await pool.execute(
-        `SELECT c.id,c.google_event_id,c.estado,s.nombre AS servicio,u.correo
+        `SELECT c.id,c.google_event_id,c.estado,s.nombre AS servicio,u.correo,
+                u.nombre_completo AS cliente
          FROM citas c JOIN servicios s ON s.id=c.servicio_id JOIN usuarios u ON u.id=c.usuario_id
          WHERE c.id=?`,
         [request.params.id],
@@ -440,7 +413,7 @@ module.exports = function createAdminRoutes(pool) {
       if (cita.google_event_id) {
         await googleCalendar.updateEventTitle(
           cita.google_event_id,
-          `Confirmada - ${cita.servicio} - ${cita.correo}`,
+          `Confirmada - ${cita.servicio} - ${cita.cliente || cita.correo}`,
         );
       }
       response.json({ ok: true, estado: 'agendada', manicurista_id: manicuristaId });
@@ -449,8 +422,8 @@ module.exports = function createAdminRoutes(pool) {
     }
   });
 
-  // Cambia el estado de una cita y libera el horario en la agenda. El evento de
-  // Google Calendar solo se borra si se borra bien; si falla se conserva el id.
+
+
   async function changeAppointmentStatus(request, response, next, estado, from) {
     try {
       const [rows] = await pool.execute(
@@ -482,8 +455,8 @@ module.exports = function createAdminRoutes(pool) {
     }
   }
 
-  // Rechazar solo aplica a una solicitud pendiente; cancelar también sirve para
-  // una cita que ya estaba confirmada.
+
+
   router.post('/appointments/:id/reject', requireAdmin, (request, response, next) =>
     changeAppointmentStatus(request, response, next, 'rechazada', ['pendiente']),
   );

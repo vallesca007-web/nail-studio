@@ -20,9 +20,6 @@ class ConfirmacionCitaScreen extends StatefulWidget {
 class _ConfirmacionCitaScreenState extends State<ConfirmacionCitaScreen> {
   bool _openingCalendar = false;
 
-  // La API crea el evento en Google Calendar cuando está configurado y devuelve
-  // su enlace. Si no lo está, se abre el formulario de Google Calendar ya
-  // lleno con los datos de la cita.
   Uri? get _calendarUri {
     final eventUrl = widget.appointment.eventUrl;
     if (eventUrl != null) return Uri.parse(eventUrl);
@@ -56,10 +53,7 @@ class _ConfirmacionCitaScreenState extends State<ConfirmacionCitaScreen> {
     }
     setState(() => _openingCalendar = true);
     try {
-      final opened = await launchUrl(
-        uri,
-        mode: LaunchMode.externalApplication,
-      );
+      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
       if (!opened) throw Exception('No se pudo abrir Google Calendar.');
     } on Exception catch (error) {
       if (!mounted) return;

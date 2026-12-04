@@ -46,8 +46,44 @@ test('service catalog repository parameterizes category and returns numeric pric
 
   const services = await repository.listActiveByCategory('manicura');
 
-  assert.deepEqual(parameters, ['manicura']);
-  assert.match(query, /activo = TRUE AND categoria = \?/);
-  assert.match(query, /ORDER BY grupo, orden, nombre/);
+  assert.deepEqual(parameters, [
+    'manicura',
+    'manicura',
+    'manicura',
+    'manicura',
+  ]);
+  assert.match(query, /service\.categoria = \?/);
+  assert.match(query, /ORDER BY service\.orden, service\.grupo, service\.nombre/);
   assert.equal(services[0].costo, 390);
+});
+
+test('pedicure catalog includes manicure services that have not been copied yet', async () => {
+  let query;
+  let parameters;
+  const repository = createServiceCatalogRepository({
+    async execute(sql, values) {
+      query = sql;
+      parameters = values;
+      return [[
+        { id: 8, nombre: 'Pedicura', costo: '490.00', duracion_min: 60 },
+        { id: 9, nombre: 'Esmaltado permanente', costo: '450.00', duracion_min: 60 },
+      ]];
+    },
+  });
+
+  const services = await repository.listActiveByCategory('pedicura');
+
+  assert.deepEqual(parameters, [
+    'pedicura',
+    'pedicura',
+    'pedicura',
+    'pedicura',
+  ]);
+  assert.match(query, /service\.categoria = 'manicura'/);
+  assert.match(query, /service\.nombre <> 'Manicura'/);
+  assert.match(query, /NOT EXISTS/);
+  assert.deepEqual(services.map((service) => service.nombre), [
+    'Pedicura',
+    'Esmaltado permanente',
+  ]);
 });

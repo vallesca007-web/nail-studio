@@ -25,8 +25,8 @@ function hasCredentials() {
   return Boolean(file) && fs.existsSync(resolveLocalCredentialPath(file));
 }
 
-// Google Calendar es opcional: sin calendario ni credenciales la agenda se
-// controla solo con MySQL, en lugar de bloquear toda la app.
+
+
 function isConfigured() {
   if (process.env.GOOGLE_CALENDAR_ID?.trim() && hasCredentials()) return true;
   if (!warnedDisabled) {
@@ -75,11 +75,34 @@ function getCalendarApi() {
   return calendarApi;
 }
 
-async function getBusyRanges(date) {
+async function getBusyRanges(date, excludedEventId = null) {
   if (!isConfigured()) return [];
   const timeZone = process.env.TIMEZONE || 'America/Mexico_City';
   const range = localDayRange(date, timeZone);
   if (!range) throw new Error('La fecha o la zona horaria no son válidas.');
+
+  if (excludedEventId) {
+    const busy = [];
+    let pageToken;
+    do {
+      const response = await getCalendarApi().events.list({
+        calendarId: configuredCalendarId(),
+        timeMin: range.start.toISOString(),
+        timeMax: range.end.toISOString(),
+        singleEvents: true,
+        orderBy: 'startTime',
+        pageToken,
+      });
+      for (const event of response.data.items || []) {
+        if (event.id === excludedEventId || event.status === 'cancelled') continue;
+        const start = event.start?.dateTime || event.start?.date;
+        const end = event.end?.dateTime || event.end?.date;
+        if (start && end) busy.push({ start, end });
+      }
+      pageToken = response.data.nextPageToken;
+    } while (pageToken);
+    return busy;
+  }
 
   const response = await getCalendarApi().freebusy.query({
     requestBody: {
@@ -144,9 +167,38 @@ async function updateEventTitle(eventId, title) {
   });
 }
 
+async function updateEvent(eventId, {
+  serviceName,
+  customerName,
+  customerEmail,
+  customerPhone,
+  start,
+  end,
+}) {
+  if (!eventId || !isConfigured()) return;
+  const timeZone = process.env.TIMEZONE || 'America/Mexico_City';
+  await getCalendarApi().events.patch({
+    calendarId: configuredCalendarId(),
+    eventId,
+    sendUpdates: 'all',
+    requestBody: {
+      summary: `${serviceName} - ${customerName}`,
+      description: [
+        `Clienta: ${customerName}`,
+        `Correo: ${customerEmail}`,
+        `Teléfono: ${customerPhone || 'No proporcionado'}`,
+        `Servicio: ${serviceName}`,
+      ].join('\n'),
+      start: { dateTime: start.toISOString(), timeZone },
+      end: { dateTime: end.toISOString(), timeZone },
+    },
+  });
+}
+
 module.exports = {
   createEvent,
   deleteEvent,
   getBusyRanges,
+  updateEvent,
   updateEventTitle,
 };

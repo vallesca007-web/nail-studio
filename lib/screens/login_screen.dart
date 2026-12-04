@@ -15,13 +15,16 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _fullName = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
   bool _hidePassword = true;
   bool _submitting = false;
+  bool _registering = false;
 
   @override
   void dispose() {
+    _fullName.dispose();
     _email.dispose();
     _password.dispose();
     super.dispose();
@@ -30,9 +33,8 @@ class _LoginScreenState extends State<LoginScreen> {
   bool get _formIsValid => _formKey.currentState?.validate() ?? false;
 
   void _showMessage(String message) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   void _goHome() {
@@ -52,7 +54,8 @@ class _LoginScreenState extends State<LoginScreen> {
       );
       AppSession.instance.setAuthenticatedUser(
         emailAddress: _email.text,
-        token: token,
+        token: token.token,
+        fullName: token.fullName,
       );
       if (mounted) _goHome();
     } on AuthException catch (error) {
@@ -67,6 +70,7 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _submitting = true);
     try {
       await AuthService.instance.register(
+        nombreCompleto: _fullName.text,
         correo: _email.text,
         contrasena: _password.text,
       );
@@ -125,7 +129,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           style: AppTheme.titleStyle.copyWith(fontSize: 34),
                         ),
                         const SizedBox(height: 5),
-                        const Text(
+                        Text(
                           'Cuidado sofisticado, indulgencia y diseño de autor para tus manos.',
                           textAlign: TextAlign.center,
                           style: TextStyle(color: AppTheme.muted, height: 1.5),
@@ -137,12 +141,14 @@ class _LoginScreenState extends State<LoginScreen> {
                   Text('BIENVENIDA', style: AppTheme.labelStyle),
                   const SizedBox(height: 5),
                   Text(
-                    'Iniciar sesión',
+                    _registering ? 'Crear cuenta' : 'Iniciar sesión',
                     style: AppTheme.titleStyle.copyWith(fontSize: 32),
                   ),
                   const SizedBox(height: 4),
-                  const Text(
-                    'Accede a tu agenda exclusiva y citas personalizadas.',
+                  Text(
+                    _registering
+                        ? 'Registra tu nombre para identificar tus citas.'
+                        : 'Accede a tu agenda exclusiva y citas personalizadas.',
                     style: TextStyle(color: AppTheme.muted),
                   ),
                   const SizedBox(height: 20),
@@ -164,6 +170,38 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          if (_registering) ...[
+                            const Text(
+                              'Nombre y apellido',
+                              style: TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                            const SizedBox(height: 7),
+                            TextFormField(
+                              controller: _fullName,
+                              textCapitalization: TextCapitalization.words,
+                              textInputAction: TextInputAction.next,
+                              autofillHints: const [AutofillHints.name],
+                              decoration: const InputDecoration(
+                                hintText: 'Nombre y apellido',
+                                prefixIcon: Icon(Icons.person_outline),
+                              ),
+                              validator: (value) {
+                                if (!_registering) return null;
+                                final words = (value ?? '').trim().split(
+                                  RegExp(r'\s+'),
+                                );
+                                if (words.length < 2 ||
+                                    words.any((word) => word.isEmpty)) {
+                                  return 'Ingresa nombre y apellido';
+                                }
+                                if ((value ?? '').trim().length > 160) {
+                                  return 'No puede superar 160 caracteres';
+                                }
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: 15),
+                          ],
                           const Text(
                             'Correo',
                             style: TextStyle(fontWeight: FontWeight.w600),
@@ -197,7 +235,8 @@ class _LoginScreenState extends State<LoginScreen> {
                             obscureText: _hidePassword,
                             textInputAction: TextInputAction.done,
                             autofillHints: const [AutofillHints.password],
-                            onFieldSubmitted: (_) => _login(),
+                            onFieldSubmitted: (_) =>
+                                _registering ? _register() : _login(),
                             decoration: InputDecoration(
                               hintText: 'Contraseña',
                               prefixIcon: const Icon(Icons.lock_outline),
@@ -238,15 +277,23 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           ),
                           AppButton(
-                            label: 'Entrar',
+                            label: _registering ? 'Crear cuenta' : 'Entrar',
                             loading: _submitting,
-                            onPressed: _login,
+                            onPressed: _registering ? _register : _login,
                           ),
                           const SizedBox(height: 4),
-                          AppButton(
-                            label: 'Crear cuenta',
-                            style: AppButtonStyle.ghost,
-                            onPressed: _submitting ? null : _register,
+                          TextButton(
+                            onPressed: _submitting
+                                ? null
+                                : () => setState(() {
+                                    _registering = !_registering;
+                                    _formKey.currentState?.reset();
+                                  }),
+                            child: Text(
+                              _registering
+                                  ? 'Ya tengo una cuenta'
+                                  : 'Crear una cuenta nueva',
+                            ),
                           ),
                         ],
                       ),
@@ -258,16 +305,14 @@ class _LoginScreenState extends State<LoginScreen> {
                       Expanded(
                         child: _PromoTile(
                           title: 'Nail Art Couture',
-                          imageUrl:
-                              'https://images.unsplash.com/photo-1604654894610-df63bc536371?auto=format&fit=crop&w=700&q=80',
+                          imageUrl: 'https://images.unsplash.com/photo-1604654894610-df63bc536371?auto=format&fit=crop&w=700&q=80',
                         ),
                       ),
                       SizedBox(width: 12),
                       Expanded(
                         child: _PromoTile(
                           title: 'Atención Privada',
-                          imageUrl:
-                              'https://images.unsplash.com/photo-1600948836101-f9ffda59d250?auto=format&fit=crop&w=700&q=80',
+                          imageUrl: 'https://images.unsplash.com/photo-1600948836101-f9ffda59d250?auto=format&fit=crop&w=700&q=80',
                         ),
                       ),
                     ],

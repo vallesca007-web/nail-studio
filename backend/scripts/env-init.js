@@ -7,18 +7,18 @@ const envPath = path.join(rootDir, '.env');
 const legacyPath = path.join(rootDir, '.env.txt');
 const examplePath = path.join(rootDir, '.env.example');
 
-// Valores que pide la configuracion local. Solo se usan cuando la variable no
-// existe o esta vacia: un .env ya configurado nunca se sobrescribe.
+
+
 const defaults = {
   DB_HOST: '127.0.0.1',
   DB_PORT: '3306',
-  DB_NAME: 'anne_nail_studio',
+  DB_NAME: 'AnneBD',
   DB_USER: 'anne_nail_app',
   GOOGLE_APPLICATION_CREDENTIALS: './backend/.credentials/service-account.json',
   TIMEZONE: 'America/Mexico_City',
 };
 
-// Variables de la epoca de Docker: se eliminan al normalizar el archivo.
+
 const dockerOnly = new Set(['MYSQL_ROOT_PASSWORD', 'GOOGLE_CREDENTIALS_DIR']);
 const isDockerSecretPath = (value) => value.startsWith('/run/secrets');
 const placeholders = /^(tu-|your-|replace|cambia|reemplazar)/i;
@@ -42,7 +42,7 @@ function isUnset(value) {
   return value === undefined || value === '' || placeholders.test(value);
 }
 
-// Si existe .env.txt y todavia no hay .env, se renombra sin tocar su contenido.
+
 if (!fs.existsSync(envPath) && fs.existsSync(legacyPath)) {
   fs.renameSync(legacyPath, envPath);
   console.log('Renombrado .env.txt -> .env');
@@ -81,8 +81,8 @@ for (const key of orderedKeys) {
     added.push(key);
     continue;
   }
-  // Se hereda el valor del ejemplo (por ejemplo BUSINESS_OPEN_HOUR=10); si
-  // tampoco lo trae, queda vacio y el codigo usa su valor por defecto.
+
+
   values.set(key, isUnset(example.get(key)) ? '' : example.get(key));
 }
 

@@ -5,12 +5,6 @@ import '../theme/app_theme.dart';
 
 enum AppButtonStyle { primary, secondary, ghost }
 
-/// Botón único de la app.
-///
-/// Mide 54 px de alto para superar los 48 dp de área táctil que recomienda
-/// Material, ocupa todo el ancho en acciones principales, responde con
-/// vibración háptica y muestra un indicador mientras trabaja para que no se
-/// pueda pulsar dos veces.
 class AppButton extends StatelessWidget {
   const AppButton({
     super.key,
@@ -62,15 +56,13 @@ class AppButton extends StatelessWidget {
         style: TextButton.styleFrom(
           backgroundColor: colors.background,
           foregroundColor: colors.foreground,
-          // Mientras carga conserva su color: se ve ocupado, no deshabilitado.
+
           disabledBackgroundColor: loading
               ? colors.background
               : (style == AppButtonStyle.primary
                     ? AppTheme.disabled
                     : colors.background),
-          disabledForegroundColor: loading
-              ? colors.foreground
-              : AppTheme.muted,
+          disabledForegroundColor: loading ? colors.foreground : AppTheme.muted,
           minimumSize: const Size(0, 54),
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
           shape: const StadiumBorder(),

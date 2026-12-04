@@ -1,4 +1,4 @@
--- La base (DB_NAME del .env) la crea scripts/run-sql.js.
+
 
 CREATE USER IF NOT EXISTS 'anne_nail_app'@'127.0.0.1'
   IDENTIFIED BY 'REEMPLAZAR_CON_DB_PASSWORD';

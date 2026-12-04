@@ -41,7 +41,6 @@ class BottomNavBar extends StatelessWidget {
             final active = selectedIndex == index;
             final color = active ? AppTheme.accent : AppTheme.muted;
             return InkWell(
-              // Tocar la pestaña activa no debe reconstruir la pantalla.
               onTap: active ? null : () => onTap(index),
               borderRadius: BorderRadius.circular(20),
               child: ConstrainedBox(

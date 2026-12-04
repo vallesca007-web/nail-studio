@@ -12,10 +12,11 @@ class AppSession {
   void setAuthenticatedUser({
     required String emailAddress,
     required String token,
+    required String fullName,
   }) {
     final address = emailAddress.trim();
     email = address;
-    displayName = address.split('@').first;
+    displayName = fullName.trim().isNotEmpty ? fullName.trim() : address;
     photoUrl = null;
     isGoogleUser = false;
     authToken = token;
